@@ -1,0 +1,22 @@
+{
+    "name": "kimai/timesheet-sum-bundle",
+    "description": "Shows the total duration of the selected entries in the Kimai timesheet tables",
+    "type": "kimai-plugin",
+    "version": "1.0.0",
+    "keywords": ["kimai", "kimai-plugin"],
+    "license": "MIT",
+    "require": {
+        "php": ">=8.1"
+    },
+    "autoload": {
+        "psr-4": {
+            "KimaiPlugin\\TimesheetSumBundle\\": ""
+        }
+    },
+    "extra": {
+        "kimai": {
+            "require": 20000,
+            "name": "Timesheet Sum"
+        }
+    }
+}

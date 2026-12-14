@@ -1,0 +1,13 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+        public: false
+
+    KimaiPlugin\TimesheetSumBundle\:
+        resource: '../../*'
+        exclude: '../../{Resources,DependencyInjection}'
+
+    KimaiPlugin\TimesheetSumBundle\Controller\:
+        resource: '../../Controller'
+        tags: ['controller.service_arguments']

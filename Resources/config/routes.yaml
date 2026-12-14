@@ -1,0 +1,6 @@
+timesheet_sum:
+    resource: '../../Controller/'
+    type: attribute
+    prefix: /{_locale}
+    defaults:
+        _locale: '%locale%'
