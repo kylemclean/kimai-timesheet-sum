@@ -15,6 +15,10 @@
 
     /** @type {Map<string, number>} durations of finished records, they don't change */
     const cache = new Map();
+    /** @type {Map<string, {seconds: number, at: number}>} running records: elapsed seconds at the time of fetching */
+    const running = new Map();
+    /** how often the total is refreshed while a running record is selected */
+    const TICK_MS = 5000;
     /** @type {WeakMap<Element, number>} request sequence per card, to drop stale responses */
     const sequences = new WeakMap();
 
@@ -55,12 +59,27 @@
         badge.style.display = '';
     }
 
-    function sum(ids, durations) {
-        return ids.reduce((total, id) => total + (durations.get(id) || 0), 0);
+    function getSelectedIds(card) {
+        return Array.from(card.querySelectorAll('input.multi_update_single:checked'), box => box.value);
+    }
+
+    /** running records keep counting up locally, based on the server-side elapsed time */
+    function durationOf(id, now) {
+        const live = running.get(id);
+        if (live !== undefined) {
+            return live.seconds + Math.max(0, Math.floor((now - live.at) / 1000));
+        }
+        return cache.get(id) || 0;
+    }
+
+    function renderTotal(badge, ids) {
+        const now = Date.now();
+        const total = ids.reduce((acc, id) => acc + durationOf(id, now), 0);
+        render(badge, ids.length, formatSeconds(total));
     }
 
     async function updateCard(card) {
-        const ids = Array.from(card.querySelectorAll('input.multi_update_single:checked'), box => box.value);
+        const ids = getSelectedIds(card);
         const badge = getBadge(card);
         if (badge === null) {
             return;
@@ -74,9 +93,10 @@
             return;
         }
 
+        // running records are always re-fetched: they might have been stopped in the meantime
         const missing = ids.filter(id => !cache.has(id));
         if (missing.length === 0) {
-            render(badge, ids.length, formatSeconds(sum(ids, cache)));
+            renderTotal(badge, ids);
             return;
         }
 
@@ -100,11 +120,13 @@
             return;
         }
 
-        const running = new Set((data.running || []).map(String));
-        const fresh = new Map();
+        const now = Date.now();
+        const runningIds = new Set((data.running || []).map(String));
         for (const [id, seconds] of Object.entries(data.durations || {})) {
-            fresh.set(id, seconds);
-            if (!running.has(id)) {
+            if (runningIds.has(id)) {
+                running.set(id, {seconds: seconds, at: now});
+            } else {
+                running.delete(id);
                 cache.set(id, seconds);
             }
         }
@@ -114,8 +136,7 @@
             return;
         }
 
-        const total = ids.reduce((acc, id) => acc + (fresh.has(id) ? fresh.get(id) : (cache.get(id) || 0)), 0);
-        render(badge, ids.length, formatSeconds(total));
+        renderTotal(badge, ids);
     }
 
     function updateAll() {
@@ -133,6 +154,20 @@
             setTimeout(updateAll, 0);
         }
     }, true);
+
+    // keep the total of selected running records up to date, without new requests
+    setInterval(() => {
+        for (const badge of document.querySelectorAll('.timesheet-sum')) {
+            if (badge.style.display === 'none') {
+                continue;
+            }
+            const card = badge.closest('div.card.data_table');
+            const ids = card === null ? [] : getSelectedIds(card);
+            if (ids.some(id => running.has(id)) && ids.every(id => cache.has(id) || running.has(id))) {
+                renderTotal(badge, ids);
+            }
+        }
+    }, TICK_MS);
 
     // Browsers may restore checkbox states on back-navigation / reload.
     window.addEventListener('pageshow', () => setTimeout(updateAll, 0));

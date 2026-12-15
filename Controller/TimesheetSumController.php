@@ -46,16 +46,21 @@ final class TimesheetSumController extends AbstractController
         $running = [];
 
         if (\count($ids) > 0) {
+            $now = time();
             /** @var Timesheet[] $timesheets */
             $timesheets = $repository->findBy(['id' => array_values($ids)]);
             foreach ($timesheets as $timesheet) {
                 if (!$this->isGranted('view', $timesheet)) {
                     continue;
                 }
-                // for running records this calculates the duration up to "now"
-                $durations[(string) $timesheet->getId()] = (int) $timesheet->getDuration(true);
-                if ($timesheet->getEnd() === null) {
+                $id = (string) $timesheet->getId();
+                $begin = $timesheet->getBegin();
+                if ($timesheet->getEnd() === null && $begin !== null) {
+                    // running records have no stored duration yet: use the time elapsed so far
+                    $durations[$id] = max(0, $now - $begin->getTimestamp() - $this->getBreak($timesheet));
                     $running[] = $timesheet->getId();
+                } else {
+                    $durations[$id] = (int) $timesheet->getDuration(true);
                 }
             }
         }
@@ -64,5 +69,11 @@ final class TimesheetSumController extends AbstractController
             'durations' => (object) $durations,
             'running' => $running,
         ]);
+    }
+
+    private function getBreak(Timesheet $timesheet): int
+    {
+        // breaks were added in a later Kimai 2.x release
+        return method_exists($timesheet, 'getBreak') ? (int) $timesheet->getBreak() : 0;
     }
 }

@@ -23,6 +23,7 @@ Docker: mount this directory at `/opt/kimai/var/plugins/TimesheetSumBundle` and 
   to the timesheet listing pages via Kimai's `ThemeEvent::JAVASCRIPT`.
 - When checkboxes change, the script requests the durations of the selected IDs from
   `GET /{_locale}/timesheet-sum/durations?ids=1,2,3` (`Controller/TimesheetSumController.php`).
-  Only records the user may `view` are counted. Finished records are cached client-side;
-  running records are re-fetched so their duration stays current.
+  Only records the user may `view` are counted. Finished records are cached client-side.
+- Running records (timer still active) are included with the time elapsed so far, and the
+  total keeps counting up every few seconds while one is selected.
 - No `assets:install` step and no database changes are needed.
